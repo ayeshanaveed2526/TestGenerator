@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Test Generator Chatbot</title>
+    <!-- Prevent favicon 404 error -->
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=">
     <!-- Include pdf.js and mammoth.js for file extraction -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
@@ -296,9 +298,7 @@
 
     <script>
         // ========== CONFIGURATION ==========
-        const OPENROUTER_API_KEY = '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';
-        const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-        const MODEL = 'openai/gpt-3.5-turbo';  // You can change this
+        const BACKEND_URL = 'http://localhost:3000/api/generate-test';
 
         // ========== DOM ELEMENTS ==========
         const messagesDiv = document.getElementById('messages');
@@ -354,48 +354,24 @@
             }
         }
 
-        // Call OpenRouter API to generate a test
-        async function generateTestWithOpenRouter(content) {
-            const prompt = `Based on the following content, generate a comprehensive assessment with professional formatting.
-
-REQUIREMENTS:
-- Create 10-15 high-quality questions that thoroughly test comprehension
-- Include a balanced mix of question types: multiple-choice (with 4 options labeled A-D), true/false, and short-answer questions
-- Use clear, concise, and academically appropriate language
-- Ensure questions progress from basic recall to higher-order thinking (analysis, synthesis, evaluation)
-- Format each question with proper numbering and structure
-- For multiple-choice questions, clearly indicate all answer options
-- Maintain professional tone throughout
-
-CONTENT:
-${content.substring(0, 3000)}
-
-Please generate the assessment now in a clean, professional format.`;
-
-            const response = await fetch(OPENROUTER_URL, {
+        // Call local backend API to generate a test
+        async function generateTestWithBackend(content) {
+            const response = await fetch(BACKEND_URL, {
                 method: 'POST',
                 headers: {
-                    'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({
-                    model: MODEL,
-                    messages: [
-                        { role: 'system', content: 'You are a professional educational assessment specialist with expertise in creating well-structured, academically rigorous test questions. Your assessments are clear, comprehensive, and follow best practices in educational evaluation.' },
-                        { role: 'user', content: prompt }
-                    ],
-                    temperature: 0.7,
-                    max_tokens: 2000
-                })
+                body: JSON.stringify({ content })
             });
 
             if (!response.ok) {
-                const errorText = await response.text();
-                throw new Error(`API error: ${response.status} - ${errorText}`);
+                const errorData = await response.json().catch(() => ({}));
+                const errorMessage = errorData.error || `Server error: ${response.status}`;
+                throw new Error(errorMessage);
             }
 
             const data = await response.json();
-            return data.choices[0].message.content;
+            return data.result;
         }
 
         // Handle file upload
@@ -417,7 +393,7 @@ Please generate the assessment now in a clean, professional format.`;
                 }
 
                 // Generate test
-                const test = await generateTestWithOpenRouter(extractedText);
+                const test = await generateTestWithBackend(extractedText);
                 addMessage(test, 'bot');
             } catch (error) {
                 addMessage(`❌ Error: ${error.message}`, 'bot');
