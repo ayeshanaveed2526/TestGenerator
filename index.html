@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Generator Chatbot</title>
+    <!-- Include pdf.js and mammoth.js for file extraction -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --bot-msg-bg: rgba(51, 65, 85, 0.8);
+            --user-msg-bg: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            color: var(--text-main);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 900px;
+            height: 88vh;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .chat-header {
+            background: rgba(15, 23, 42, 0.6);
+            padding: 30px 40px;
+            text-align: center;
+            border-bottom: 1px solid var(--card-border);
+            position: relative;
+        }
+
+        .chat-header::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            width: 100%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(99, 102, 241, 0.5), transparent);
+        }
+
+        .chat-header h2 {
+            margin-bottom: 10px;
+            font-weight: 700;
+            font-size: 2rem;
+            background: linear-gradient(to right, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .chat-header p {
+            font-size: 1rem;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* Custom Scrollbar */
+        .chat-messages::-webkit-scrollbar {
+            width: 8px;
+        }
+        .chat-messages::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.1);
+        }
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .message {
+            display: flex;
+            animation: fadeInSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        @keyframes fadeInSlideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .message.bot {
+            justify-content: flex-start;
+        }
+
+        .bubble {
+            max-width: 80%;
+            padding: 16px 24px;
+            border-radius: 20px;
+            line-height: 1.6;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-size: 1rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .message.user .bubble {
+            background: var(--user-msg-bg);
+            color: white;
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 10px 25px rgba(79, 70, 229, 0.3);
+            font-weight: 500;
+        }
+
+        .message.bot .bubble {
+            background: var(--bot-msg-bg);
+            color: var(--text-main);
+            border-bottom-left-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .upload-container {
+            padding: 24px;
+            background: rgba(15, 23, 42, 0.4);
+            border-top: 1px solid var(--card-border);
+        }
+
+        .upload-area {
+            background: rgba(30, 41, 59, 0.5);
+            border: 2px dashed rgba(148, 163, 184, 0.3);
+            border-radius: 16px;
+            padding: 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .upload-area:hover, .upload-area.dragover {
+            background: rgba(49, 46, 129, 0.3);
+            border-color: var(--primary);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .upload-icon {
+            font-size: 2.5rem;
+            margin-bottom: 4px;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+            transition: transform 0.3s ease;
+        }
+
+        .upload-area:hover .upload-icon {
+            transform: translateY(-4px) scale(1.1);
+        }
+
+        .upload-area p {
+            color: var(--text-main);
+            font-weight: 500;
+            font-size: 1.05rem;
+        }
+
+        .upload-area small {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        .loading {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(15, 23, 42, 0.6);
+            border-top: 1px solid var(--card-border);
+            backdrop-filter: blur(10px);
+        }
+
+        .loading p {
+            color: var(--text-main);
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+
+        .loading-dots {
+            display: flex;
+            gap: 6px;
+            margin-right: 16px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            background: #818cf8;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); opacity: 0.3; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <h2>✨ Professional Test Generator</h2>
+            <p>Upload your study material and receive a comprehensive assessment</p>
+        </div>
+        <div class="chat-messages" id="messages">
+            <div class="message bot">
+                <div class="bubble">Welcome! Please upload your study material (TXT, PDF, or DOCX) to generate a professional assessment. I'll create comprehensive questions tailored to your content.</div>
+            </div>
+        </div>
+        <div class="upload-container">
+            <div class="upload-area" id="uploadArea">
+                <input type="file" id="fileInput" accept=".txt,.pdf,.docx" hidden>
+                <div class="upload-icon">📁</div>
+                <p>Click to upload or drag and drop your file</p>
+                <small>Supported formats: TXT, PDF, DOCX • Maximum file size: 10 MB</small>
+            </div>
+        </div>
+        <div class="loading" id="loading" style="display: none;">
+            <div class="loading-dots">
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+            </div>
+            <p>Processing your document and generating professional assessment...</p>
+        </div>
+    </div>
+
+    <script>
+        // ========== CONFIGURATION ==========
+        const OPENROUTER_API_KEY = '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';
+        const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+        const MODEL = 'openai/gpt-3.5-turbo';  // You can change this
+
+        // ========== DOM ELEMENTS ==========
+        const messagesDiv = document.getElementById('messages');
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const loadingDiv = document.getElementById('loading');
+
+        // ========== HELPER FUNCTIONS ==========
+        function addMessage(text, sender) {
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message', sender);
+            const bubble = document.createElement('div');
+            bubble.classList.add('bubble');
+            bubble.innerText = text;
+            msgDiv.appendChild(bubble);
+            messagesDiv.appendChild(msgDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        // Extract text from different file types
+        async function extractTextFromFile(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            
+            if (ext === 'txt') {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = e => resolve(e.target.result);
+                    reader.onerror = reject;
+                    reader.readAsText(file);
+                });
+            }
+            else if (ext === 'pdf') {
+                // Use pdf.js
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                let fullText = '';
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const content = await page.getTextContent();
+                    const strings = content.items.map(item => item.str);
+                    fullText += strings.join(' ') + '\n';
+                }
+                return fullText;
+            }
+            else if (ext === 'docx') {
+                // Use mammoth.js
+                const arrayBuffer = await file.arrayBuffer();
+                const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+                return result.value; // extracted text
+            }
+            else {
+                throw new Error('Unsupported file type');
+            }
+        }
+
+        // Call OpenRouter API to generate a test
+        async function generateTestWithOpenRouter(content) {
+            const prompt = `Based on the following content, generate a comprehensive assessment with professional formatting.
+
+REQUIREMENTS:
+- Create 10-15 high-quality questions that thoroughly test comprehension
+- Include a balanced mix of question types: multiple-choice (with 4 options labeled A-D), true/false, and short-answer questions
+- Use clear, concise, and academically appropriate language
+- Ensure questions progress from basic recall to higher-order thinking (analysis, synthesis, evaluation)
+- Format each question with proper numbering and structure
+- For multiple-choice questions, clearly indicate all answer options
+- Maintain professional tone throughout
+
+CONTENT:
+${content.substring(0, 3000)}
+
+Please generate the assessment now in a clean, professional format.`;
+
+            const response = await fetch(OPENROUTER_URL, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: MODEL,
+                    messages: [
+                        { role: 'system', content: 'You are a professional educational assessment specialist with expertise in creating well-structured, academically rigorous test questions. Your assessments are clear, comprehensive, and follow best practices in educational evaluation.' },
+                        { role: 'user', content: prompt }
+                    ],
+                    temperature: 0.7,
+                    max_tokens: 2000
+                })
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`API error: ${response.status} - ${errorText}`);
+            }
+
+            const data = await response.json();
+            return data.choices[0].message.content;
+        }
+
+        // Handle file upload
+        async function handleFileUpload(file) {
+            // Basic size check (10 MB limit)
+            if (file.size > 10 * 1024 * 1024) {
+                alert('File size exceeds 10 MB. Please choose a smaller file.');
+                return;
+            }
+
+            addMessage(`📎 Uploading: ${file.name}`, 'user');
+            loadingDiv.style.display = 'flex';
+
+            try {
+                // Extract text
+                const extractedText = await extractTextFromFile(file);
+                if (!extractedText || extractedText.trim().length === 0) {
+                    throw new Error('No text could be extracted from the file.');
+                }
+
+                // Generate test
+                const test = await generateTestWithOpenRouter(extractedText);
+                addMessage(test, 'bot');
+            } catch (error) {
+                addMessage(`❌ Error: ${error.message}`, 'bot');
+            } finally {
+                loadingDiv.style.display = 'none';
+            }
+        }
+
+        // ========== EVENT LISTENERS ==========
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileUpload(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileUpload(e.target.files[0]);
+            }
+        });
+    </script>
+</body>
+</html>
