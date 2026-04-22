@@ -77,3 +77,5 @@ Please generate the assessment now in a clean, professional format.`;
 app.listen(PORT, () => {
     console.log(`✅ Backend server running on http://localhost:${PORT}`);
 });
+
+module.exports = app;
